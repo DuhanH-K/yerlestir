@@ -337,7 +337,8 @@ class GameAds extends ChangeNotifier with WidgetsBindingObserver {
     ad.fullScreenContentCallback = FullScreenContentCallback(
       onAdShowedFullScreenContent: (_) {
         log('Rewarded', 'ad_showed');
-        cadence.shown(DateTime.now());
+        // Rewarded ads are player-initiated and must not consume an
+        // interstitial round or reset its cooldown.
       },
       onAdDismissedFullScreenContent: (_) {
         log('Rewarded', 'ad_dismissed earned=$earned');

@@ -13,7 +13,7 @@ class BoardIntro extends StatelessWidget {
       tween: Tween(begin: 0, end: 1),
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
-          : const Duration(milliseconds: 850),
+          : const Duration(milliseconds: 600),
       onEnd: onEnd,
       builder: (_, t, child) => Stack(
         alignment: Alignment.center,

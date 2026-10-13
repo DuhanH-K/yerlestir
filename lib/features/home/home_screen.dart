@@ -50,7 +50,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ][i],
                       subtitle: [
                         tr(ref, 'Sınır yok', 'No limit'),
-                        tr(ref, '120 bölüm', '120 levels'),
+                        tr(ref, '90 saniye', '90 seconds'),
                         tr(ref, '${daily.moves} hamle', '${daily.moves} moves'),
                       ][i],
                     ),
@@ -74,8 +74,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                     tr(
                       ref,
-                      'Bölüm ${p.lastPlayedLevel}: hazır çizgileri tamamla, yıldız kazan ve ilerle.',
-                      'Level ${p.lastPlayedLevel}: finish the starting rows, earn stars and progress.',
+                      '90 saniyede mümkün olan en yüksek puanı yap.',
+                      'Score as high as possible in 90 seconds.',
                     ),
                     tr(
                       ref,
@@ -101,7 +101,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ref.read(feedbackProvider).music(p.musicEnabled);
                 context.push(
                   selected == 1
-                      ? '/journey'
+                      ? '/game/journey/1?timed=1&fresh=1'
                       : '/game/${selected == 0 ? 'classic' : 'daily'}/1',
                 );
               },

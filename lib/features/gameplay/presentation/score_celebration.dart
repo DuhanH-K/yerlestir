@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-const clearFeedbackDuration = Duration(milliseconds: 1450);
-const placementFeedbackDuration = Duration(milliseconds: 700);
+const clearFeedbackDuration = Duration(milliseconds: 950);
+const placementFeedbackDuration = Duration(milliseconds: 220);
 
 /// Floating lettering never places an opaque surface over playable cells.
 class ScoreCelebration extends StatelessWidget {

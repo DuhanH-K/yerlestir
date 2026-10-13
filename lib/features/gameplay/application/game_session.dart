@@ -4,24 +4,33 @@ import '../domain/puzzle.dart';
 import '../domain/piece_dealer.dart';
 
 class GameSession {
-  GameSession({required this.mode, this.level = 1, int? seed})
-    : seed =
-          seed ??
-          (mode == GameMode.journey
-              ? level * 7919
-              : mode == GameMode.daily
-              ? LevelFactory.dailySeed(DateTime.now())
-              : DateTime.now().microsecondsSinceEpoch) {
+  GameSession({
+    required this.mode,
+    this.level = 1,
+    int? seed,
+    this.timed = false,
+  }) : seed =
+           seed ??
+           (mode == GameMode.journey
+               ? level * 7919
+               : mode == GameMode.daily
+               ? LevelFactory.dailySeed(DateTime.now())
+               : DateTime.now().microsecondsSinceEpoch) {
     board = LevelFactory.startingBoard(mode, level, this.seed);
     refill();
   }
   final GameMode mode;
   final int level, seed;
+  final bool timed;
+  static const timedStartMs = 90000;
   final service = PuzzleService();
   List<int> board = List.filled(boardSize * boardSize, 0);
   List<BlockShape?> pieces = [];
   List<PlannedMove> _plan = [];
   int continuesUsed = 0;
+  int remainingMs = timedStartMs;
+  bool timedRewardUsed = false;
+  bool timedExtended = false;
   int score = 0, moves = 0, combo = 0, cleared = 0, bestCombo = 0, draws = 0;
   (int, int, int)? paidHint;
   Map<int, int> lastClearedCells = {};
@@ -34,9 +43,31 @@ class GameSession {
           ? LevelFactory.daily(seed).moves
           : LevelFactory.create(level).moves) +
       continuesUsed * 5;
-  bool get canContinue => finished && !won && continuesUsed == 0;
+  bool get timedExpired => timed && remainingMs <= 0;
+  bool get canContinue => timed
+      ? finished && !timedRewardUsed
+      : finished && !won && continuesUsed == 0;
   bool continueAfterReward() {
     if (!canContinue) return false;
+    if (timed) {
+      timedRewardUsed = true;
+      timedExtended = true;
+      // If the board is blocked, refresh the pieces as part of the rescue.
+      // When only the timer expired, keep the current board unchanged.
+      if (stalled) {
+        for (var row = boardSize - 3; row < boardSize; row++) {
+          for (var col = 0; col < boardSize; col++) {
+            board[row * boardSize + col] = 0;
+          }
+        }
+        combo = 0;
+        paidHint = null;
+        lastClearedCells = {};
+        refill();
+      }
+      remainingMs = 20000;
+      return true;
+    }
     continuesUsed++;
     // A visible rescue area, without granting score for cleared cells.
     for (var i = 40; i < 64; i++) {
@@ -49,11 +80,24 @@ class GameSession {
     return true;
   }
 
-  bool get won => mode != GameMode.classic && score >= target;
+  bool get won => !timed && mode != GameMode.classic && score >= target;
   bool get stalled =>
       !service.hasAnyMove(board, pieces.whereType<BlockShape>());
+  void tickTimed(int elapsedMs) {
+    if (!timed || finished) return;
+    remainingMs = max(0, remainingMs - elapsedMs);
+  }
+
+  String get remainingLabel {
+    final seconds = (remainingMs / 1000).ceil();
+    return '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
+  }
+
   bool get finished =>
-      won || (mode != GameMode.classic && moves >= moveLimit) || stalled;
+      won ||
+      (timed && remainingMs <= 0) ||
+      (!timed && mode != GameMode.classic && moves >= moveLimit) ||
+      stalled;
   int get stars => !won
       ? 0
       : moves <= (moveLimit * .7).floor()
@@ -176,6 +220,10 @@ class GameSession {
     'plan': [
       for (final m in _plan) [m.slot, m.row, m.col],
     ],
+    'timed': timed,
+    'remainingMs': remainingMs,
+    'timedRewardUsed': timedRewardUsed,
+    'timedExtended': timedExtended,
     'paidHint': paidHint == null
         ? null
         : [paidHint!.$1, paidHint!.$2, paidHint!.$3],
@@ -186,6 +234,7 @@ class GameSession {
         mode: GameMode.values.byName(json['mode']),
         level: json['level'],
         seed: json['seed'],
+        timed: json['timed'] as bool? ?? false,
       );
       g.board = List<int>.from(json['board']);
       if (g.board.length != 64 || g.board.any((v) => v < 0 || v > 5)) {
@@ -202,6 +251,9 @@ class GameSession {
       g.continuesUsed = json['continuesUsed'] as int? ?? 0;
       if (g.continuesUsed < 0 || g.continuesUsed > 1) return null;
       g.combo = json['combo'];
+      g.remainingMs = (json['remainingMs'] as int?) ?? timedStartMs;
+      g.timedRewardUsed = json['timedRewardUsed'] as bool? ?? false;
+      g.timedExtended = json['timedExtended'] as bool? ?? false;
       g.cleared = json['cleared'];
       g.bestCombo = json['bestCombo'];
       g._plan = [

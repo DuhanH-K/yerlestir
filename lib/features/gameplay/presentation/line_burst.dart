@@ -6,7 +6,7 @@ import '../../../core/widgets/skin_style.dart';
 import 'score_celebration.dart';
 
 // Input resumes when the last tile dissolves; particles and text continue.
-const lineBurstDuration = Duration(milliseconds: 260);
+const lineBurstDuration = Duration(milliseconds: 180);
 const clearPresentationDuration = clearFeedbackDuration;
 
 class LineBurst extends StatefulWidget {
@@ -139,7 +139,14 @@ class ClearChoreography {
                 .reduce(math.min);
     }
     final random = math.Random(source.keys.fold<int>(17, (a, b) => a * 31 + b));
-    final count = math.min(168, cells.length * 12);
+    // Keep single-line clears light, but make multi-line combos visibly
+    // stronger without allocating an unbounded particle system.
+    final particleMultiplier = lines.length >= 3
+        ? 16
+        : lines.length == 2
+        ? 14
+        : 12;
+    final count = math.min(200, cells.length * particleMultiplier);
     final keys = cells.keys.toList();
     for (var i = 0; i < count; i++) {
       final cell = keys[i % keys.length];

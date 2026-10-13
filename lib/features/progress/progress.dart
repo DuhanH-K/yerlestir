@@ -20,6 +20,8 @@ class PlayerProgress {
   PlayerProgress({
     this.coins = 0,
     this.highScore = 0,
+    this.timedHighScore = 0,
+    this.timedExtendedHighScore = 0,
     this.lastPlayedLevel = 1,
     this.selectedSkin = 'default',
     Map<String, int>? levelStars,
@@ -37,7 +39,13 @@ class PlayerProgress {
        unlockedItems = Set.unmodifiable(unlockedItems ?? {'default'}),
        sessions = Map.unmodifiable(sessions ?? {}),
        rewardedRuns = Set.unmodifiable(rewardedRuns ?? {});
-  final int coins, highScore, lastPlayedLevel, lastRewardDate, rewardDay;
+  final int coins,
+      highScore,
+      timedHighScore,
+      timedExtendedHighScore,
+      lastPlayedLevel,
+      lastRewardDate,
+      rewardDay;
   final String selectedSkin, localeCode;
   final Map<String, int> levelStars;
   final Set<String> unlockedItems, rewardedRuns;
@@ -51,6 +59,8 @@ class PlayerProgress {
     'version': 1,
     'coins': coins,
     'highScore': highScore,
+    'timedHighScore': timedHighScore,
+    'timedExtendedHighScore': timedExtendedHighScore,
     'lastPlayedLevel': lastPlayedLevel,
     'selectedSkin': selectedSkin,
     'levelStars': levelStars,
@@ -81,6 +91,8 @@ class PlayerProgress {
     return PlayerProgress(
       coins: coins,
       highScore: j['highScore'],
+      timedHighScore: j['timedHighScore'] as int? ?? 0,
+      timedExtendedHighScore: j['timedExtendedHighScore'] as int? ?? 0,
       lastPlayedLevel: j['lastPlayedLevel'],
       selectedSkin: j['selectedSkin'],
       levelStars: stars,
@@ -239,6 +251,14 @@ class ProgressController extends Notifier<PlayerProgress> {
     'highScore': game.mode == GameMode.classic
         ? max(state.highScore, game.score)
         : state.highScore,
+    if (game.timed) ...{
+      'timedHighScore': game.timedExtended
+          ? state.timedHighScore
+          : max(state.timedHighScore, game.score),
+      'timedExtendedHighScore': game.timedExtended
+          ? max(state.timedExtendedHighScore, game.score)
+          : state.timedExtendedHighScore,
+    },
   });
   Future<int> complete(GameSession game) async {
     final id = game.mode == GameMode.journey
@@ -262,6 +282,14 @@ class ProgressController extends Notifier<PlayerProgress> {
       'highScore': game.mode == GameMode.classic
           ? max(state.highScore, game.score)
           : state.highScore,
+      if (game.timed) ...{
+        'timedHighScore': game.timedExtended
+            ? state.timedHighScore
+            : max(state.timedHighScore, game.score),
+        'timedExtendedHighScore': game.timedExtended
+            ? max(state.timedExtendedHighScore, game.score)
+            : state.timedExtendedHighScore,
+      },
       'rewardedRuns': {...state.rewardedRuns, if (eligible) id}.toList(),
       'sessions': sessions,
       if (game.won && game.mode == GameMode.journey)

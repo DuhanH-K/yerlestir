@@ -35,8 +35,8 @@ class ModeDescription extends ConsumerWidget {
                 ),
                 tr(
                   ref,
-                  '120 bölüm. Verilen hamle sayısında hedef puana ulaş, yıldız kazan ve yeni bölümleri aç.',
-                  '120 levels. Reach the target within the move limit, earn stars and unlock the next level.',
+                  '90 saniyede süreye karşı oyna, mümkün olan en yüksek puanı yap.',
+                  'Play against the clock for 90 seconds and set your highest score.',
                 ),
                 tr(
                   ref,

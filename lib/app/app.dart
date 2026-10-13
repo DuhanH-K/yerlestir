@@ -42,6 +42,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             return '/';
           }
           if (mode == 'journey' &&
+              state.uri.queryParameters['timed'] != '1' &&
               level > 1 &&
               !ref
                   .read(progressProvider)
@@ -56,6 +57,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           mode: GameMode.values.byName(state.pathParameters['mode']!),
           level: int.parse(state.pathParameters['level']!),
           fresh: state.uri.queryParameters['fresh'] == '1',
+          timed: state.uri.queryParameters['timed'] == '1',
         ),
       ),
       GoRoute(

@@ -34,10 +34,12 @@ class GameScreen extends ConsumerStatefulWidget {
     required this.mode,
     required this.level,
     this.fresh = false,
+    this.timed = false,
   });
   final GameMode mode;
   final int level;
   final bool fresh;
+  final bool timed;
   @override
   ConsumerState<GameScreen> createState() => _GameScreenState();
 }
@@ -50,6 +52,8 @@ class _GameScreenState extends ConsumerState<GameScreen>
   int rejections = 0;
   bool showGain = false, starting = false;
   Timer? scoreTimer, soundTimer, comboSoundTimer;
+  Timer? timedTimer;
+  DateTime? timedTickAt;
   int displayedScore = 0;
   Set<int> placedCells = {};
   final clearEffects = <_ClearEvent>[];
@@ -68,17 +72,53 @@ class _GameScreenState extends ConsumerState<GameScreen>
         restored != null &&
             !restored.finished &&
             restored.level == widget.level &&
+            restored.timed == widget.timed &&
             (widget.mode != GameMode.daily || restored.seed == seed)
         ? restored
         : GameSession(
             mode: widget.mode,
             level: widget.level,
+            timed: widget.timed,
             seed: widget.mode == GameMode.daily ? seed : null,
           );
     starting = game.moves == 0 && game != restored;
     hint = game.paidHint;
     selected = hint?.$1;
     displayedScore = game.score;
+    if (game.timed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _startTimedClock());
+    }
+  }
+
+  void _startTimedClock() {
+    if (!mounted ||
+        !game.timed ||
+        game.finished ||
+        paused ||
+        busy ||
+        starting) {
+      return;
+    }
+    timedTimer?.cancel();
+    timedTickAt = DateTime.now();
+    timedTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      if (!mounted || game.finished || paused || busy) return;
+      final now = DateTime.now();
+      game.tickTimed(now.difference(timedTickAt ?? now).inMilliseconds);
+      timedTickAt = now;
+      setState(() {});
+      if (game.finished) {
+        timedTimer?.cancel();
+        unawaited(persist());
+        unawaited(_handleGameFinished());
+      }
+    });
+  }
+
+  void _stopTimedClock() {
+    timedTimer?.cancel();
+    timedTimer = null;
+    timedTickAt = null;
   }
 
   @override
@@ -86,6 +126,7 @@ class _GameScreenState extends ConsumerState<GameScreen>
     scoreTimer?.cancel();
     soundTimer?.cancel();
     comboSoundTimer?.cancel();
+    timedTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -93,10 +134,14 @@ class _GameScreenState extends ConsumerState<GameScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
+      _stopTimedClock();
       ref.read(feedbackProvider).music(false);
       if (!busy && !game.finished) {
         ref.read(progressProvider.notifier).saveSession(game);
       }
+    }
+    if (state == AppLifecycleState.resumed && game.timed && !game.finished) {
+      _startTimedClock();
     }
   }
 
@@ -131,6 +176,39 @@ class _GameScreenState extends ConsumerState<GameScreen>
     }
   }
 
+  Future<void> _handleGameFinished() async {
+    if (!mounted || busy || purchasing || !game.finished) return;
+    final ads = ref.read(adProvider);
+    if (game.canContinue && ads.enabled) {
+      _stopTimedClock();
+      setState(() => purchasing = true);
+      final revive = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => ContinueDialog(
+          ads: ads,
+          english: ref.read(progressProvider).localeCode == 'en',
+          classic: game.mode == GameMode.classic,
+          timed: game.timed,
+          timedExpired: game.timedExpired,
+        ),
+      );
+      if (!mounted) return;
+      setState(() => purchasing = false);
+      if (revive == true && game.continueAfterReward()) {
+        setState(() {
+          hint = null;
+          selected = null;
+          starting = !game.timed;
+        });
+        await persist();
+        if (game.timed) _startTimedClock();
+        return;
+      }
+    }
+    await finish();
+  }
+
   Future<void> drop(int slot, int row, int col) async {
     if (busy || starting || animating || paused || purchasing) {
       return;
@@ -153,14 +231,14 @@ class _GameScreenState extends ConsumerState<GameScreen>
     if (cleared) {
       final count = game.lastClearedCells.length, combo = game.combo;
       comboSoundTimer?.cancel();
-      soundTimer = Timer(const Duration(milliseconds: 300), () {
+      soundTimer = Timer(const Duration(milliseconds: 180), () {
         if (!mounted) return;
         feedback.popLine(settings, count);
       });
       if (combo >= 2) {
         // Keep the recording's clear -> celebration order, without overlapping
         // the loud attacks of both excerpts.
-        comboSoundTimer = Timer(const Duration(milliseconds: 1080), () {
+        comboSoundTimer = Timer(const Duration(milliseconds: 760), () {
           if (mounted) feedback.celebrate(ref.read(progressProvider), combo);
         });
       }
@@ -204,31 +282,7 @@ class _GameScreenState extends ConsumerState<GameScreen>
             : placementFeedbackDuration,
       );
       if (!mounted) return;
-      final ads = ref.read(adProvider);
-      if (game.canContinue && ads.enabled) {
-        setState(() => purchasing = true);
-        final revive = await showDialog<bool>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => ContinueDialog(
-            ads: ads,
-            english: ref.read(progressProvider).localeCode == 'en',
-            classic: game.mode == GameMode.classic,
-          ),
-        );
-        if (!mounted) return;
-        setState(() => purchasing = false);
-        if (revive == true && game.continueAfterReward()) {
-          setState(() {
-            hint = null;
-            selected = null;
-            starting = true;
-          });
-          await persist();
-          return;
-        }
-      }
-      await finish();
+      await _handleGameFinished();
     }
   }
 
@@ -334,6 +388,7 @@ class _GameScreenState extends ConsumerState<GameScreen>
       return;
     }
     paused = true;
+    _stopTimedClock();
     await persist();
     if (!mounted) {
       return;
@@ -345,15 +400,19 @@ class _GameScreenState extends ConsumerState<GameScreen>
       score: game.score,
       mode: switch (game.mode) {
         GameMode.classic => tr(ref, 'Klasik', 'Classic'),
-        GameMode.journey => tr(
-          ref,
-          'Yolculuk • Bölüm ${game.level}',
-          'Journey • Level ${game.level}',
-        ),
+        GameMode.journey =>
+          game.timed
+              ? tr(ref, 'Süreye Karşı', 'Time Attack')
+              : tr(
+                  ref,
+                  'Yolculuk • Bölüm ${game.level}',
+                  'Journey • Level ${game.level}',
+                ),
         GameMode.daily => tr(ref, 'Günlük Bulmaca', 'Daily Puzzle'),
       },
     );
     paused = false;
+    if (game.timed && !game.finished) _startTimedClock();
     if (!mounted) {
       return;
     }

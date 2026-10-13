@@ -43,26 +43,27 @@ class ResultScreen extends ConsumerWidget {
               size: 32,
             ),
             const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(
-                3,
-                (i) => Icon(
-                  i < game.stars
-                      ? Icons.star_rounded
-                      : Icons.star_outline_rounded,
-                  color: const Color(0xffffd135),
-                  size: i == 1 ? 56 : 48,
-                  shadows: const [
-                    Shadow(
-                      color: Color(0xffc4731c),
-                      offset: Offset(0, 4),
-                      blurRadius: 3,
-                    ),
-                  ],
+            if (!game.timed)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(
+                  3,
+                  (i) => Icon(
+                    i < game.stars
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
+                    color: const Color(0xffffd135),
+                    size: i == 1 ? 56 : 48,
+                    shadows: const [
+                      Shadow(
+                        color: Color(0xffc4731c),
+                        offset: Offset(0, 4),
+                        blurRadius: 3,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
             const SizedBox(height: 8),
             CreamPanel(
               child: Column(
@@ -74,6 +75,17 @@ class ResultScreen extends ConsumerWidget {
                       fontWeight: FontWeight.w900,
                     ),
                   ),
+                  if (game.timed) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      '${tr(ref, '90 saniye rekoru', '90-second best')}: ${number(ref.watch(progressProvider).timedHighScore)}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      '${tr(ref, '+20 saniye rekoru', '+20-second best')}: ${number(ref.watch(progressProvider).timedExtendedHighScore)}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ],
                   const SizedBox(height: 6),
                   Container(
                     width: double.infinity,
@@ -92,7 +104,7 @@ class ResultScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  if (r.reward == 0)
+                  if (r.reward == 0 && !game.timed)
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
                       child: Text(
@@ -105,7 +117,8 @@ class ResultScreen extends ConsumerWidget {
                         style: const TextStyle(fontSize: 12),
                       ),
                     ),
-                  if (game.won &&
+                  if (!game.timed &&
+                      game.won &&
                       game.mode == GameMode.journey &&
                       game.level % 5 == 0)
                     Padding(
@@ -126,7 +139,8 @@ class ResultScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 10),
-            if (game.won &&
+            if (!game.timed &&
+                game.won &&
                 game.mode == GameMode.journey &&
                 game.level < 120) ...[
               GlossButton(
@@ -152,7 +166,7 @@ class ResultScreen extends ConsumerWidget {
                     height: 52,
                     icon: Icons.replay_rounded,
                     onTap: () => context.pushReplacement(
-                      '/game/${game.mode.name}/${game.level}?fresh=1',
+                      '/game/${game.mode.name}/${game.level}?fresh=1${game.timed ? '&timed=1' : ''}',
                     ),
                   ),
                 ),
@@ -167,11 +181,6 @@ class ResultScreen extends ConsumerWidget {
                   ),
                 ),
               ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '${tr(ref, 'Toplam yıldız', 'Total stars')}: ${ref.watch(progressProvider).totalStars}',
-              textAlign: TextAlign.center,
             ),
           ],
         ),

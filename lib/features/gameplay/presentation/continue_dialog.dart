@@ -9,9 +9,11 @@ class ContinueDialog extends StatefulWidget {
     required this.ads,
     required this.english,
     required this.classic,
+    this.timed = false,
+    this.timedExpired = false,
   });
   final GameAds ads;
-  final bool english, classic;
+  final bool english, classic, timed, timedExpired;
   @override
   State<ContinueDialog> createState() => _ContinueDialogState();
 }
@@ -32,7 +34,13 @@ class _ContinueDialogState extends State<ContinueDialog> {
               const Icon(Icons.favorite_rounded, color: coral, size: 58),
               const SizedBox(height: 12),
               Text(
-                widget.english ? 'One more chance!' : 'Bir şans daha!',
+                widget.timed
+                    ? (widget.timedExpired
+                          ? (widget.english ? 'TIME UP!' : 'SÜRE DOLDU!')
+                          : (widget.english
+                                ? 'NO MORE MOVES!'
+                                : 'YERLEŞTİRİLECEK YER YOK!'))
+                    : (widget.english ? 'One more chance!' : 'Bir şans daha!'),
                 style: const TextStyle(
                   fontSize: 26,
                   fontWeight: FontWeight.w900,
@@ -40,9 +48,17 @@ class _ContinueDialogState extends State<ContinueDialog> {
               ),
               const SizedBox(height: 12),
               Text(
-                widget.english
-                    ? 'Watch an ad to clear the bottom 3 rows and get new pieces.${widget.classic ? '' : ' Plus 5 extra moves!'}'
-                    : 'Reklam izle: alt 3 satır açılsın, yeni parçalar gelsin.${widget.classic ? '' : ' Üstelik +5 hamle!'}',
+                widget.timed
+                    ? (widget.timedExpired
+                          ? (widget.english
+                                ? 'Watch an ad to get +20 seconds and keep your score.'
+                                : 'Reklam izle: +20 saniye kazan ve skorunu artır.')
+                          : (widget.english
+                                ? 'Watch an ad to clear the bottom 3 rows and get new pieces.'
+                                : 'Reklam izle: alttan 3 satır silinsin ve yeni bloklar gelsin.'))
+                    : (widget.english
+                          ? 'Watch an ad to clear the bottom 3 rows and get new pieces.${widget.classic ? '' : ' Plus 5 extra moves!'}'
+                          : 'Reklam izle: alt 3 satır açılsın, yeni parçalar gelsin.${widget.classic ? '' : ' Üstelik +5 hamle!'}'),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 20),
@@ -54,8 +70,16 @@ class _ContinueDialogState extends State<ContinueDialog> {
               else
                 GlossButton(
                   label: widget.english
-                      ? 'Watch & Continue'
-                      : 'Reklam izle ve devam et',
+                      ? (widget.timed
+                            ? (widget.timedExpired
+                                  ? 'Watch ad +20 seconds'
+                                  : 'Watch & Continue')
+                            : 'Watch & Continue')
+                      : (widget.timed
+                            ? (widget.timedExpired
+                                  ? 'REKLAM İZLE +20 SANİYE'
+                                  : 'REKLAM İZLE VE DEVAM ET')
+                            : 'Reklam izle ve devam et'),
                   icon: Icons.ondemand_video_rounded,
                   color: green,
                   height: 56,
@@ -85,7 +109,7 @@ class _ContinueDialogState extends State<ContinueDialog> {
                 ),
               TextButton(
                 onPressed: loading ? null : () => Navigator.pop(context, false),
-                child: Text(widget.english ? 'Finish round' : 'Turu bitir'),
+                child: Text(widget.english ? 'Finish round' : 'TURU BİTİR'),
               ),
             ],
           ),

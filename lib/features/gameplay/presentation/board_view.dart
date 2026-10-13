@@ -269,7 +269,7 @@ class _SettlingBlock extends StatelessWidget {
     }
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 240 + rank * 16),
+      duration: Duration(milliseconds: 180 + rank * 12),
       child: BlockTile(value, skin: skin, board: true),
       builder: (_, t, child) {
         final total = 240 + rank * 16;

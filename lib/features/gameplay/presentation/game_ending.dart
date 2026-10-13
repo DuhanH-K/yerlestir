@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-const gameEndingDuration = Duration(milliseconds: 1600);
+const gameEndingDuration = Duration(milliseconds: 1000);
 
 class GameEnding extends StatelessWidget {
   const GameEnding({

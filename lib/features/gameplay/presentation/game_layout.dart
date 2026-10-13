@@ -51,9 +51,18 @@ extension _GameLayout on _GameScreenState {
                                         const SizedBox(width: 7),
                                         Text(
                                           number(
-                                            game.score > p.highScore
-                                                ? game.score
-                                                : p.highScore,
+                                            game.timed
+                                                ? (game.score >
+                                                          (game.timedExtended
+                                                              ? p.timedExtendedHighScore
+                                                              : p.timedHighScore)
+                                                      ? game.score
+                                                      : (game.timedExtended
+                                                            ? p.timedExtendedHighScore
+                                                            : p.timedHighScore))
+                                                : (game.score > p.highScore
+                                                      ? game.score
+                                                      : p.highScore),
                                           ),
                                           style: const TextStyle(
                                             color: Color(0xffffd45a),
@@ -76,15 +85,44 @@ extension _GameLayout on _GameScreenState {
                                   ),
                                   Expanded(
                                     child: Center(
-                                      child: LiveScore(
-                                        score: displayedScore,
-                                        best: p.highScore,
-                                        compact: compact,
-                                        english: p.localeCode == 'en',
-                                      ),
+                                      child: game.timed
+                                          ? Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Text(
+                                                  game.remainingLabel,
+                                                  style: TextStyle(
+                                                    color:
+                                                        game.remainingMs <=
+                                                            10000
+                                                        ? const Color(
+                                                            0xffff7367,
+                                                          )
+                                                        : Colors.white,
+                                                    fontSize: compact ? 30 : 40,
+                                                    fontWeight: FontWeight.w900,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  '${number(displayedScore)}  •  ${tr(ref, 'Rekor', 'Best')} ${number(game.timedExtended ? p.timedExtendedHighScore : p.timedHighScore)}',
+                                                  style: const TextStyle(
+                                                    color: Color(0xffd2e6ff),
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ],
+                                            )
+                                          : LiveScore(
+                                              score: displayedScore,
+                                              best: p.highScore,
+                                              compact: compact,
+                                              english: p.localeCode == 'en',
+                                            ),
                                     ),
                                   ),
-                                  if (game.mode != GameMode.classic)
+                                  if (game.mode != GameMode.classic &&
+                                      !game.timed)
                                     Padding(
                                       padding: const EdgeInsets.only(bottom: 5),
                                       child: Text(
@@ -131,6 +169,7 @@ extension _GameLayout on _GameScreenState {
                                         onEnd: () {
                                           if (mounted) {
                                             updateUi(() => starting = false);
+                                            if (game.timed) _startTimedClock();
                                           }
                                         },
                                       ),
