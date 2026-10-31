@@ -116,9 +116,13 @@ void main() {
     final h = results[0]!;
     expect(resumed.drop(h.$1, h.$2, h.$3), isTrue);
     expect(resumed.paidHint, isNull);
+    final second = await c.buyHint(resumed);
+    expect(second, isNotNull);
+    expect(container.read(progressProvider).coins, 0);
+    expect(await c.buyHint(resumed), second);
     final blocked = GameSession(mode: GameMode.classic)
       ..board = List.filled(64, 1);
     expect(await c.buyHint(blocked), isNull);
-    expect(container.read(progressProvider).coins, 30);
+    expect(container.read(progressProvider).coins, 0);
   });
 }

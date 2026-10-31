@@ -45,26 +45,13 @@ class GameSession {
       continuesUsed * 5;
   bool get timedExpired => timed && remainingMs <= 0;
   bool get canContinue => timed
-      ? finished && !timedRewardUsed
+      ? finished && (timedExpired ? !timedRewardUsed : continuesUsed == 0)
       : finished && !won && continuesUsed == 0;
   bool continueAfterReward() {
     if (!canContinue) return false;
-    if (timed) {
+    if (timed && timedExpired) {
       timedRewardUsed = true;
       timedExtended = true;
-      // If the board is blocked, refresh the pieces as part of the rescue.
-      // When only the timer expired, keep the current board unchanged.
-      if (stalled) {
-        for (var row = boardSize - 3; row < boardSize; row++) {
-          for (var col = 0; col < boardSize; col++) {
-            board[row * boardSize + col] = 0;
-          }
-        }
-        combo = 0;
-        paidHint = null;
-        lastClearedCells = {};
-        refill();
-      }
       remainingMs = 20000;
       return true;
     }
@@ -282,6 +269,19 @@ class GameSession {
         return null;
       }
       g.draws = draws;
+      // Migrate only disallowed tray slots; board, score and time stay intact.
+      var migrated = false;
+      g.pieces = g.pieces.map((piece) {
+        if (piece != null && !activeShapeIds.contains(piece.id)) {
+          migrated = true;
+          return shapes.first;
+        }
+        return piece;
+      }).toList();
+      if (migrated) {
+        g._plan = [];
+        if (g.paidHint != null) g.paidHint = g.findHint();
+      }
       return g;
     } catch (_) {
       return null;

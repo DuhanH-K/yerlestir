@@ -21,6 +21,10 @@ class AdCadence {
   static const interstitialCooldown = Duration(seconds: 90);
   int rounds = 0;
   DateTime? lastShown;
+  DateTime? lastRewardDismissed;
+  bool rewardBreakBlocked(DateTime now) =>
+      lastRewardDismissed != null &&
+      now.difference(lastRewardDismissed!) < const Duration(seconds: 30);
   void completeRound(int moves) {
     if (moves >= 3) rounds++;
   }
@@ -342,6 +346,7 @@ class GameAds extends ChangeNotifier with WidgetsBindingObserver {
       },
       onAdDismissedFullScreenContent: (_) {
         log('Rewarded', 'ad_dismissed earned=$earned');
+        cadence.lastRewardDismissed = DateTime.now();
         finish();
       },
       onAdImpression: (_) => log('Rewarded', 'impression'),
@@ -511,7 +516,9 @@ class GameAds extends ChangeNotifier with WidgetsBindingObserver {
     log('Interstitial', 'show_attempt moves=$moves rounds=${cadence.rounds}');
     final reason =
         _showBlockedReason() ??
-        (moves < 3
+        (cadence.rewardBreakBlocked(DateTime.now())
+            ? 'recent_rewarded'
+            : moves < 3
             ? 'moves_below_3'
             : cadence.rounds < AdCadence.minRoundsBeforeInterstitial
             ? 'rounds_below_2'

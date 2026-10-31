@@ -1,3 +1,5 @@
+import 'package:yerlestir/features/daily_reward/reward_celebration.dart';
+
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -91,23 +93,36 @@ void main() {
       });
     }
 
+    await capture('home');
+    container.read(routerProvider).go('/settings');
+    await tester.pumpAndSettle();
+    await capture('settings');
     container.read(routerProvider).go('/game/classic/1');
     await tester.pumpAndSettle();
     await capture('game');
     await tester.tap(find.byTooltip('Duraklat'));
     await tester.pumpAndSettle();
-    expect(find.text('Oyun Duraklatıldı'), findsOneWidget);
+    expect(find.text('Duraklatıldı'), findsOneWidget);
     await capture('pause');
     await tester.tap(find.text('Devam Et'));
     await tester.pumpAndSettle();
-    expect(find.text('Oyun Duraklatıldı'), findsNothing);
+    expect(find.text('Duraklatıldı'), findsNothing);
     container.read(routerProvider).go('/reward');
     await tester.pumpAndSettle();
+    await capture('reward-calendar');
     await tester.tap(find.text('Ödülü Al'));
     await tester.pumpAndSettle();
-    expect(find.text('+20'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(RewardCelebration),
+        matching: find.text('+20'),
+      ),
+      findsOneWidget,
+    );
     await capture('reward');
-    await tester.tap(find.text('Harika!'));
+    await tester.tap(find.text('Altınları topla'));
+    await tester.pumpAndSettle();
+    await tester.pump();
     await tester.pumpAndSettle();
     expect(container.read(progressProvider).coins, 20);
     expect(tester.takeException(), isNull);

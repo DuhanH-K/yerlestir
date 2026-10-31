@@ -96,13 +96,17 @@ class _GameScreenState extends ConsumerState<GameScreen>
         game.finished ||
         paused ||
         busy ||
+        purchasing ||
         starting) {
       return;
     }
     timedTimer?.cancel();
     timedTickAt = DateTime.now();
     timedTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      if (!mounted || game.finished || paused || busy) return;
+      if (!mounted || game.finished || paused || busy || purchasing) {
+        timedTickAt = DateTime.now();
+        return;
+      }
       final now = DateTime.now();
       game.tickTimed(now.difference(timedTickAt ?? now).inMilliseconds);
       timedTickAt = now;
@@ -287,100 +291,122 @@ class _GameScreenState extends ConsumerState<GameScreen>
   }
 
   Future<void> purchaseHint() async {
-    if (busy || starting || animating || purchasing || hint != null) {
+    if (hint != null) {
+      setState(() {
+        selected = hint!.$1;
+        hintNotice = tr(
+          ref,
+          'İşaretli parçayı beyaz hücrelere yerleştir. Sonra yeni ipucu alabilirsin.',
+          'Place the highlighted piece on the white cells, then request another hint.',
+        );
+      });
+      return;
+    }
+    if (busy || starting || animating || purchasing) {
       return;
     }
     setState(() {
       purchasing = true;
       hintNotice = null;
     });
-    final h = await ref.read(progressProvider.notifier).buyHint(game);
-    if (!mounted) {
-      return;
-    }
-    if (h == null &&
-        !game.finished &&
-        ref.read(progressProvider).coins < ProgressController.hintPrice) {
-      setState(() => purchasing = false);
-      final watch = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(tr(ref, 'İpucu için altın yetmiyor', 'Not enough coins')),
-          content: Text(
-            tr(
-              ref,
-              'Reklam izleyerek 30 altın kazan ve ipucunu hemen kullan.',
-              'Watch a rewarded ad to earn 30 coins and use the hint now.',
+    _stopTimedClock();
+    try {
+      final h = await ref.read(progressProvider.notifier).buyHint(game);
+      if (!mounted) {
+        return;
+      }
+      if (h == null &&
+          !game.finished &&
+          ref.read(progressProvider).coins < ProgressController.hintPrice) {
+        GameAds.log('Rewarded', 'offer placement=hint');
+        final watch = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(
+              tr(ref, 'İpucu için altın yetmiyor', 'Not enough coins'),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(tr(ref, 'Vazgeç', 'Cancel')),
-            ),
-            FilledButton.icon(
-              onPressed: () => Navigator.pop(context, true),
-              icon: const Icon(Icons.ondemand_video_rounded),
-              label: Text(tr(ref, 'Reklam izle', 'Watch ad')),
-            ),
-          ],
-        ),
-      );
-      if (watch == true && mounted) {
-        setState(() => purchasing = true);
-        try {
-          final earned = await ref.read(adProvider).showContinueReward();
-          if (earned && mounted) {
-            final rewardedHint = await ref
-                .read(progressProvider.notifier)
-                .claimHintFromReward(game);
-            if (!mounted) return;
-            if (rewardedHint != null) {
-              setState(() {
-                hint = rewardedHint;
-                selected = rewardedHint.$1;
-                hintNotice = tr(
-                  ref,
-                  'Reklam ödülüyle ipucu açıldı!',
-                  'Hint unlocked from ad reward!',
-                );
-              });
-              return;
-            }
-          }
-          if (mounted) {
-            setState(
-              () => hintNotice = tr(
+            content: Text(
+              tr(
                 ref,
-                'Reklam ödülü alınamadı.',
-                'Ad reward was not earned.',
+                'Reklam izleyerek 30 altın kazan ve ipucunu hemen kullan.',
+                'Watch a rewarded ad to earn 30 coins and use the hint now.',
               ),
-            );
-          }
-        } finally {
-          if (mounted) setState(() => purchasing = false);
-        }
-      }
-      return;
-    }
-    setState(() {
-      purchasing = false;
-      hint = h;
-      selected = h?.$1;
-      if (h == null) {
-        hintNotice = game.finished
-            ? tr(
-                ref,
-                'Bu turda uygun hamle kalmadı.',
-                'There are no valid moves left.',
-              )
-            : tr(
-                ref,
-                'İpucu için 30 altın gerekiyor.',
-                'A hint costs 30 coins.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(tr(ref, 'Vazgeç', 'Cancel')),
+              ),
+              FilledButton.icon(
+                onPressed: () => Navigator.pop(context, true),
+                icon: const Icon(Icons.ondemand_video_rounded),
+                label: Text(tr(ref, 'Reklam izle', 'Watch ad')),
+              ),
+            ],
+          ),
+        );
+        if (watch == true && mounted) {
+          setState(() => purchasing = true);
+          try {
+            GameAds.log('Rewarded', 'user_selected placement=hint');
+            final earned = await ref.read(adProvider).showContinueReward();
+            if (earned && mounted) {
+              final rewardedHint = await ref
+                  .read(progressProvider.notifier)
+                  .claimHintFromReward(game);
+              if (!mounted) return;
+              if (rewardedHint != null) {
+                setState(() {
+                  hint = rewardedHint;
+                  selected = rewardedHint.$1;
+                  hintNotice = tr(
+                    ref,
+                    'Reklam ödülüyle ipucu açıldı!',
+                    'Hint unlocked from ad reward!',
+                  );
+                });
+                return;
+              }
+            }
+            if (mounted) {
+              setState(
+                () => hintNotice = tr(
+                  ref,
+                  'Reklam ödülü alınamadı.',
+                  'Ad reward was not earned.',
+                ),
               );
+            }
+          } finally {
+            if (mounted) setState(() => purchasing = false);
+          }
+        }
+        return;
       }
-    });
+      setState(() {
+        purchasing = false;
+        hint = h;
+        selected = h?.$1;
+        if (h == null) {
+          hintNotice = game.finished
+              ? tr(
+                  ref,
+                  'Bu turda uygun hamle kalmadı.',
+                  'There are no valid moves left.',
+                )
+              : tr(
+                  ref,
+                  'İpucu için 30 altın gerekiyor.',
+                  'A hint costs 30 coins.',
+                );
+        }
+      });
+    } finally {
+      if (mounted) {
+        setState(() => purchasing = false);
+        _startTimedClock();
+      }
+    }
   }
 
   Future<void> pause() async {

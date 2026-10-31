@@ -45,7 +45,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       onTap: () => setState(() => selected = i),
                       title: [
                         tr(ref, 'Klasik', 'Classic'),
-                        tr(ref, 'Yolculuk', 'Journey'),
+                        tr(ref, 'Süreye Karşı', 'Time Attack'),
                         tr(ref, 'Günlük', 'Daily'),
                       ][i],
                       subtitle: [
@@ -107,74 +107,53 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               },
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: GlossButton(
-                    label: tr(ref, 'Mağaza', 'Shop'),
-                    icon: Icons.storefront_rounded,
-                    color: purple,
-                    height: 56,
-                    onTap: () => context.push('/shop'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: GlossButton(
-                    label: tr(ref, 'Günlük Ödül', 'Daily Reward'),
-                    icon: Icons.card_giftcard_rounded,
-                    height: 56,
-                    onTap: () => context.push('/reward'),
-                  ),
-                ),
-              ],
+            GlossButton(
+              label: tr(ref, 'Günlük Ödül', 'Daily Reward'),
+              icon: Icons.monetization_on_rounded,
+              color: const Color(0xffe9aa28),
+              height: 56,
+              onTap: () => context.push('/reward'),
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: CreamPanel(
-                    padding: const EdgeInsets.all(8),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.emoji_events_rounded,
-                          color: Colors.amber,
-                          size: 24,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Column(
-                            children: [
-                              Text(
-                                tr(ref, 'Rekor', 'Best'),
-                                style: const TextStyle(fontSize: 11),
-                              ),
-                              Text(
-                                number(p.highScore),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 20,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+              decoration: BoxDecoration(
+                color: const Color(0xff142d51),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: const Color(0xffffd574), width: 1.5),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.workspace_premium_rounded,
+                    color: Color(0xffffd574),
+                    size: 38,
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: GlossButton(
-                    label: tr(ref, 'Koleksiyon', 'Collection'),
-                    subtitle: '${p.collectionCount} / 24',
-                    height: 60,
-                    color: purple,
-                    onTap: () => context.push('/collection'),
+                  const SizedBox(width: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tr(ref, 'EN YÜKSEK SKOR', 'PERSONAL BEST'),
+                        style: const TextStyle(
+                          color: Color(0xffa9bedb),
+                          fontSize: 10,
+                          letterSpacing: 1.4,
+                        ),
+                      ),
+                      Text(
+                        number(p.highScore),
+                        style: const TextStyle(
+                          fontSize: 28,
+                          color: Color(0xffffd574),
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),

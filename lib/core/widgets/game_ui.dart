@@ -29,7 +29,11 @@ class GameShell extends ConsumerWidget {
     required this.child,
     this.back = true,
     this.toolbar = true,
+    this.balanceKey,
+    this.coinsOverride,
   });
+  final Key? balanceKey;
+  final int? coinsOverride;
   final Widget child;
   final bool back, toolbar;
   @override
@@ -93,18 +97,10 @@ class GameShell extends ConsumerWidget {
                                     backgroundColor: ink,
                                     foregroundColor: Colors.white,
                                   ),
-                                )
-                              else
-                                const CircleAvatar(
-                                  radius: 23,
-                                  backgroundColor: Color(0xfffbebd3),
-                                  child: Text(
-                                    '🐱',
-                                    style: TextStyle(fontSize: 29),
-                                  ),
                                 ),
                               const Spacer(),
                               Container(
+                                key: balanceKey,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12,
                                   vertical: 8,
@@ -126,7 +122,7 @@ class GameShell extends ConsumerWidget {
                                     ),
                                     const SizedBox(width: 8),
                                     Text(
-                                      number(p.coins),
+                                      number(coinsOverride ?? p.coins),
                                       style: const TextStyle(
                                         color: Colors.white,
                                         fontSize: 20,

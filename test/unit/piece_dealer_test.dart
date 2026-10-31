@@ -6,6 +6,29 @@ import 'package:yerlestir/features/gameplay/domain/piece_dealer.dart';
 import 'package:yerlestir/features/gameplay/application/game_session.dart';
 
 void main() {
+  test(
+    'reference catalog has exactly 29 unique shapes and migrates old trays',
+    () {
+      expect(activeShapes.length, 29);
+      final geometries = activeShapes
+          .map((s) => s.cells.map((c) => '${c.row},${c.col}').toList()..sort())
+          .map((c) => c.join(';'))
+          .toSet();
+      expect(geometries.length, 29);
+      final game = GameSession(mode: GameMode.classic, seed: 42);
+      game.score = 1234;
+      game.pieces[0] = shapes.firstWhere((s) => s.id == 'plus');
+      final restored = GameSession.restore(game.toJson())!;
+      expect(restored.score, game.score);
+      expect(restored.board, game.board);
+      expect(
+        restored.pieces.whereType<BlockShape>().every(
+          (s) => activeShapeIds.contains(s.id),
+        ),
+        isTrue,
+      );
+    },
+  );
   final service = PuzzleService();
   test(
     'every difficulty has a legal complete plan including intermediate clears',
@@ -46,31 +69,27 @@ void main() {
       }
       expect(
         setupDeals,
-        greaterThan(0),
-        reason: 'Advanced deals should include clear-before-fit reasoning',
+        equals(0),
+        reason: 'Every new piece must fit before any setup move',
       );
     },
   );
 
-  test(
-    'advanced deals increase pattern variety without relying on larger pieces',
-    () {
-      var easyPatterns = 0, hardPatterns = 0;
+  test('every difficulty uses only the approved reference pieces', () {
+    final ids = <String>{};
+    for (var difficulty = 0; difficulty <= 5; difficulty++) {
       for (var seed = 0; seed < 30; seed++) {
-        final board = List<int>.filled(64, 0);
-        final easy = PieceDealer().deal(board, 0, Random(seed));
-        final hard = PieceDealer().deal(board, 5, Random(seed));
-        easyPatterns += easy.pieces
-            .where((s) => s.width > 1 && s.height > 1)
-            .length;
-        hardPatterns += hard.pieces
-            .where((s) => s.width > 1 && s.height > 1)
-            .length;
-        expect(hard.pieces.every((s) => s.cells.length <= 5), isTrue);
+        final deal = PieceDealer().deal(
+          List.filled(64, 0),
+          difficulty,
+          Random(seed),
+        );
+        expect(deal.pieces.every((s) => activeShapeIds.contains(s.id)), isTrue);
+        ids.addAll(deal.pieces.map((s) => s.id));
       }
-      expect(hardPatterns, greaterThan(easyPatterns + 20));
-    },
-  );
+    }
+    expect(ids.length, greaterThan(4));
+  });
 
   test('difficulty grows gradually and survives a saved session', () {
     final game = GameSession(mode: GameMode.classic, seed: 32);

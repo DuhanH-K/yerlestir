@@ -293,8 +293,7 @@ extension _GameLayout on _GameScreenState {
                                         starting ||
                                             busy ||
                                             animating ||
-                                            purchasing ||
-                                            hint != null
+                                            purchasing
                                         ? null
                                         : purchaseHint,
                                     style: TextButton.styleFrom(
@@ -322,7 +321,13 @@ extension _GameLayout on _GameScreenState {
                                           ),
                                         ),
                                         Text(
-                                          tr(ref, '30 altın', '30 coins'),
+                                          hint != null
+                                              ? tr(
+                                                  ref,
+                                                  'Yerleştir',
+                                                  'Place piece',
+                                                )
+                                              : tr(ref, '30 altın', '30 coins'),
                                           style: const TextStyle(fontSize: 10),
                                         ),
                                       ],

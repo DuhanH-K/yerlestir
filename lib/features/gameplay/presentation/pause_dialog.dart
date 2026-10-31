@@ -19,7 +19,7 @@ Future<PauseAction?> showPauseDialog(
   barrierColor: const Color(0x8805233b),
   transitionDuration: MediaQuery.disableAnimationsOf(context)
       ? Duration.zero
-      : const Duration(milliseconds: 480),
+      : const Duration(milliseconds: 180),
   transitionBuilder: (_, animation, secondary, child) => FadeTransition(
     opacity: animation,
     child: ScaleTransition(
@@ -39,14 +39,14 @@ Future<PauseAction?> showPauseDialog(
         constraints: const BoxConstraints(maxWidth: 360),
         child: SingleChildScrollView(
           child: Container(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [Color(0xff263e70), Color(0xff101e3b)],
               ),
-              borderRadius: BorderRadius.circular(32),
+              borderRadius: BorderRadius.circular(24),
               border: Border.all(color: const Color(0xff6a88b6)),
               boxShadow: const [
                 BoxShadow(
@@ -59,71 +59,21 @@ Future<PauseAction?> showPauseDialog(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: 1),
-                  duration: MediaQuery.disableAnimationsOf(dialog)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 1600),
-                  builder: (_, t, child) => SizedBox(
-                    height: 106,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        for (var i = 0; i < 4; i++)
-                          Transform.translate(
-                            offset: Offset(
-                              (i.isEven ? -1 : 1) * (66 + 8 * t),
-                              (i < 2 ? -1 : 1) * (22 + 8 * t),
-                            ),
-                            child: Transform.rotate(
-                              angle: (i.isEven ? -1 : 1) * (.15 + .3 * t),
-                              child: Container(
-                                width: 19,
-                                height: 19,
-                                decoration: BoxDecoration(
-                                  color: [
-                                    blue,
-                                    purple,
-                                    green,
-                                    coral,
-                                  ][i].withValues(alpha: .7),
-                                  borderRadius: BorderRadius.circular(5),
-                                  border: Border.all(color: Colors.white30),
-                                ),
-                              ),
-                            ),
-                          ),
-                        Transform.scale(
-                          scale: .8 + .2 * Curves.easeOutBack.transform(t),
-                          child: Container(
-                            width: 86,
-                            height: 86,
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xffffeaa1), Color(0xffeda928)],
-                              ),
-                              borderRadius: BorderRadius.circular(28),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(0x44ffce54),
-                                  blurRadius: 24,
-                                ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.pause_rounded,
-                              size: 52,
-                              color: Color(0xff62451b),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0x2279cfff),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Icon(
+                    Icons.pause_rounded,
+                    size: 36,
+                    color: Color(0xff9bdfff),
                   ),
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  english ? 'Paused' : 'Oyun Duraklatıldı',
+                  english ? 'Paused' : 'Duraklatıldı',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 26,
@@ -143,9 +93,7 @@ Future<PauseAction?> showPauseDialog(
                 const SizedBox(height: 12),
                 Text(
                   saved
-                      ? (english
-                            ? 'Your progress is safe. Continue whenever you’re ready.'
-                            : 'İlerlemen kaydedildi. Hazır olduğunda kaldığın yerden devam et.')
+                      ? (english ? 'Progress saved' : 'İlerlemen kaydedildi')
                       : (english
                             ? 'Could not save to this device. Please check storage.'
                             : 'Cihaza kayıt yapılamadı. Depolama alanını kontrol et.'),
@@ -164,11 +112,15 @@ Future<PauseAction?> showPauseDialog(
                   onTap: () => Navigator.pop(dialog, PauseAction.resume),
                 ),
                 const SizedBox(height: 14),
-                GlossButton(
-                  label: english ? 'Save & Home' : 'Kaydet ve Ana Sayfa',
-                  icon: Icons.home_rounded,
-                  color: blue,
-                  onTap: () => Navigator.pop(dialog, PauseAction.home),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(double.infinity, 48),
+                    side: const BorderSide(color: Colors.white24),
+                  ),
+                  onPressed: () => Navigator.pop(dialog, PauseAction.home),
+                  icon: const Icon(Icons.home_outlined, size: 20),
+                  label: Text(english ? 'Home' : 'Ana Menü'),
                 ),
                 const SizedBox(height: 10),
                 TextButton(

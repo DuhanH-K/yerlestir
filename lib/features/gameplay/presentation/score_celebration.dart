@@ -72,9 +72,9 @@ class ScoreCelebration extends StatelessWidget {
         ),
         builder: (_, child) {
           final ms = clock.value * clearFeedbackDuration.inMilliseconds;
-          if (ms < 360 || ms >= 1360) return const SizedBox.shrink();
-          final enter = ((ms - 360) / 170).clamp(0.0, 1.0);
-          final exit = ((ms - 1020) / 340).clamp(0.0, 1.0);
+          if (ms < 140 || ms >= 950) return const SizedBox.shrink();
+          final enter = ((ms - 140) / 150).clamp(0.0, 1.0);
+          final exit = ((ms - 640) / 310).clamp(0.0, 1.0);
           return Align(
             alignment: Alignment(0, hasCombo ? .12 : -.35),
             child: Opacity(

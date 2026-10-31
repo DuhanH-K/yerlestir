@@ -2,6 +2,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yerlestir/core/services/ad_service.dart';
 
 void main() {
+  test('reward dismissal protection does not reset interstitial cadence', () {
+    final now = DateTime(2026);
+    final cadence = AdCadence(now)..rounds = 2;
+    cadence.lastRewardDismissed = now;
+    expect(
+      cadence.rewardBreakBlocked(now.add(const Duration(seconds: 29))),
+      isTrue,
+    );
+    expect(
+      cadence.rewardBreakBlocked(now.add(const Duration(seconds: 30))),
+      isFalse,
+    );
+    expect(cadence.rounds, 2);
+    expect(cadence.lastShown, isNull);
+    expect(cadence.eligible(now), isTrue);
+  });
   test('ads require real gameplay depth and a longer cooldown', () {
     final start = DateTime(2026);
     final cadence = AdCadence(start);

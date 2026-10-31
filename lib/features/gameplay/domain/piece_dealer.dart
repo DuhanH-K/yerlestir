@@ -20,13 +20,13 @@ class PieceDealer {
   PieceDeal deal(List<int> board, int difficulty, Random random) {
     PieceDeal? best;
     var bestValue = double.negativeInfinity;
-    for (var attempt = 0; attempt < 12; attempt++) {
+    for (var attempt = 0; attempt < 2; attempt++) {
       var simulated = List<int>.of(board);
       final pieces = <BlockShape>[];
       final plan = <PlannedMove>[];
       var lines = 0, delayedLines = 0, complex = 0;
       for (var slot = 0; slot < 3; slot++) {
-        final available = shapes
+        final available = activeShapes
             .where((s) => service.firstMove(simulated, s) != null)
             .toList();
         if (available.isEmpty) break;
@@ -34,9 +34,12 @@ class PieceDealer {
         final patterned = available
             .where((s) => s.width > 1 && s.height > 1)
             .toList();
-        final regular = available.where((s) => s.cells.length >= 2).toList();
+        final regular = available
+            .where((s) => s.cells.length >= 2 && s.cells.length <= 4)
+            .toList();
         final pool =
-            patterned.isNotEmpty && random.nextDouble() < .15 + difficulty * .14
+            patterned.isNotEmpty &&
+                random.nextDouble() < .10 + difficulty.clamp(0, 2) * .04
             ? patterned
             : regular.isNotEmpty
             ? regular
@@ -73,8 +76,7 @@ class PieceDealer {
           }
         }
         placements.sort((a, b) => b.value.compareTo(a.value));
-        final pick =
-            placements[random.nextInt(min(placements.length, 2 + difficulty))];
+        final pick = placements[random.nextInt(min(placements.length, 2))];
         pieces.add(shape);
         plan.add(PlannedMove(slot, pick.row, pick.col));
         lines += pick.lines;
@@ -87,7 +89,7 @@ class PieceDealer {
           .where((s) => service.firstMove(board, s) == null)
           .length;
       // Early play is readable. Later play rewards recognizing setup -> clear -> fit.
-      if (difficulty == 0 && initiallyBlocked > 0) continue;
+      if (initiallyBlocked > 0) continue;
       final variety = pieces.map((s) => s.id).toSet().length;
       final value = difficulty == 0
           ? lines * 25 - complex * 3 + variety + random.nextDouble() * 6

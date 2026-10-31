@@ -6,7 +6,7 @@ import '../../../core/widgets/skin_style.dart';
 import 'score_celebration.dart';
 
 // Input resumes when the last tile dissolves; particles and text continue.
-const lineBurstDuration = Duration(milliseconds: 180);
+const lineBurstDuration = Duration(milliseconds: 80);
 const clearPresentationDuration = clearFeedbackDuration;
 
 class LineBurst extends StatefulWidget {
@@ -135,7 +135,7 @@ class ClearChoreography {
       starts[entry.key] = crossing.isEmpty
           ? 90
           : crossing
-                .map((line) => 90.0 + (line.vertical ? row : col) * 12)
+                .map((line) => 10.0 + (line.vertical ? row : col) * 3)
                 .reduce(math.min);
     }
     final random = math.Random(source.keys.fold<int>(17, (a, b) => a * 31 + b));
@@ -146,7 +146,7 @@ class ClearChoreography {
         : lines.length == 2
         ? 14
         : 12;
-    final count = math.min(200, cells.length * particleMultiplier);
+    final count = math.min(168, cells.length * particleMultiplier);
     final keys = cells.keys.toList();
     for (var i = 0; i < count; i++) {
       final cell = keys[i % keys.length];
@@ -211,7 +211,7 @@ class _ClearPainter extends CustomPainter {
     // has already removed them, so this layer owns their visible dissolution.
     for (final entry in effect.cells.entries) {
       final start = effect.starts[entry.key]!;
-      final dissolve = phase(ms, start, 80);
+      final dissolve = phase(ms, start, 40);
       if (dissolve >= 1) continue;
       final center = Offset(
         (entry.key % 8 + .5) * cell,
@@ -241,7 +241,7 @@ class _ClearPainter extends CustomPainter {
 
     // Beams are clipped to actual cleared rows/columns, never the whole board.
     for (final line in effect.lines) {
-      final t = phase(ms, 270, 330);
+      final t = phase(ms, 20, 220);
       if (t == 0 || t == 1) continue;
       final band = line.vertical
           ? Rect.fromLTWH(line.index * cell, 0, cell, size.height)

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -114,7 +115,7 @@ class RewardCelebration extends StatelessWidget {
                                   ],
                                 ),
                                 child: const Icon(
-                                  Icons.card_giftcard_rounded,
+                                  Icons.monetization_on_rounded,
                                   size: 58,
                                   color: Color(0xff815414),
                                 ),
@@ -151,7 +152,9 @@ class RewardCelebration extends StatelessWidget {
                               ),
                               const SizedBox(height: 24),
                               GlossButton(
-                                label: english ? 'Wonderful!' : 'Harika!',
+                                label: english
+                                    ? 'Collect coins'
+                                    : 'Altınları topla',
                                 icon: Icons.check_rounded,
                                 color: green,
                                 height: 52,
@@ -205,4 +208,64 @@ class _CoinShower extends CustomPainter {
 
   @override
   bool shouldRepaint(_CoinShower oldDelegate) => oldDelegate.t != t;
+}
+
+/// Visual only: the daily reward is persisted once before this flight.
+Future<void> flyCoinsToBalance(BuildContext context, Offset target) async {
+  if (MediaQuery.disableAnimationsOf(context)) return;
+  final overlay = Overlay.of(context);
+  final size = MediaQuery.sizeOf(context);
+  final source = Offset(size.width / 2, size.height * .55);
+  final done = Completer<void>();
+  final entry = OverlayEntry(
+    builder: (_) => Positioned.fill(
+      child: IgnorePointer(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 850),
+          onEnd: () {
+            if (!done.isCompleted) done.complete();
+          },
+          builder: (_, t, child) => Stack(
+            children: [
+              for (var i = 0; i < 14; i++)
+                Builder(
+                  builder: (_) {
+                    final progress = ((t - i * .018) / .7).clamp(0.0, 1.0);
+                    final position =
+                        Offset.lerp(
+                          source,
+                          target,
+                          Curves.easeInOutCubic.transform(progress),
+                        )! +
+                        Offset(
+                          math.sin(progress * math.pi) * (i - 7) * 8,
+                          -math.sin(progress * math.pi) * 70,
+                        );
+                    return Positioned(
+                      left: position.dx - 12,
+                      top: position.dy - 12,
+                      child: Opacity(
+                        opacity: progress >= 1 ? 0 : 1,
+                        child: const Icon(
+                          Icons.monetization_on_rounded,
+                          size: 24,
+                          color: Color(0xffffd45a),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  overlay.insert(entry);
+  try {
+    await done.future;
+  } finally {
+    entry.remove();
+  }
 }

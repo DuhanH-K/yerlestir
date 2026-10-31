@@ -21,6 +21,14 @@ class ContinueDialog extends StatefulWidget {
 class _ContinueDialogState extends State<ContinueDialog> {
   bool loading = false;
   String? error;
+  String get placement =>
+      widget.timedExpired ? 'time_extension' : 'board_rescue';
+  @override
+  void initState() {
+    super.initState();
+    GameAds.log('Rewarded', 'offer placement=$placement');
+  }
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !loading,
@@ -88,6 +96,10 @@ class _ContinueDialogState extends State<ContinueDialog> {
                       loading = true;
                       error = null;
                     });
+                    GameAds.log(
+                      'Rewarded',
+                      'user_selected placement=$placement',
+                    );
                     final earned = await widget.ads.showContinueReward();
                     if (!context.mounted) return;
                     if (earned) {
