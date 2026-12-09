@@ -5,6 +5,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
+import 'ad_diagnostics.dart';
+import 'tracking_consent.dart';
+
 // Only main enables native ads; widget tests and web never call platform SDKs.
 final adsRuntimeProvider = Provider<bool>((ref) => false);
 final adProvider = Provider<GameAds>((ref) {
@@ -162,10 +165,13 @@ class GameAds extends ChangeNotifier with WidgetsBindingObserver {
     if (enabled) WidgetsBinding.instance.addObserver(this);
   }
   final bool enabled;
-  // A release build can never be switched to Google's demo units by CI flags.
-  static const testMode =
-      !kReleaseMode &&
-      bool.fromEnvironment('ADS_TEST_MODE', defaultValue: true);
+  // Production entrypoint cannot enable demo units through CI flags alone.
+  // Diagnostics starts with demo units; real units require Inspector verification.
+  static bool get testMode =>
+      (AdDiagnostics.enabled && !AdDiagnostics.useProductionUnits) ||
+      !AdDiagnostics.enabled &&
+          !kReleaseMode &&
+          const bool.fromEnvironment('ADS_TEST_MODE', defaultValue: true);
   static bool get isIOS => defaultTargetPlatform == TargetPlatform.iOS;
   static AdPlatform get platform => isIOS ? AdPlatform.ios : AdPlatform.android;
   static String get bannerId => AdUnitIds.banner(platform, test: testMode);
@@ -226,6 +232,7 @@ class GameAds extends ChangeNotifier with WidgetsBindingObserver {
   static String get rewardedId => AdUnitIds.rewarded(platform, test: testMode);
 
   static void log(String format, String event) {
+    AdDiagnostics.record(format, event);
     if (kDebugMode) {
       debugPrint(
         '[ADS][${DateTime.now().toUtc().toIso8601String()}][${isIOS ? 'iOS' : 'Android'}][$format] $event',
@@ -234,7 +241,7 @@ class GameAds extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   static void logLoadError(String format, LoadAdError error) {
-    if (!kDebugMode) return;
+    AdDiagnostics.response(format, error.responseInfo);
     log(
       format,
       'load_fail code=${error.code} domain=${error.domain} message=${error.message}',
@@ -287,6 +294,7 @@ class GameAds extends ChangeNotifier with WidgetsBindingObserver {
               _nextRewardLoad = null;
               _rewardRetry?.cancel();
               log('Rewarded', 'load_success');
+              AdDiagnostics.response('Rewarded', ad.responseInfo);
             }
             if (!done.isCompleted) done.complete();
           },
@@ -391,7 +399,7 @@ class GameAds extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
     try {
-      if (!testMode) {
+      if (!testMode || AdDiagnostics.enabled) {
         log('UMP', 'consent info update requested');
         final done = Completer<void>();
         ConsentInformation.instance.requestConsentInfoUpdate(
@@ -416,7 +424,14 @@ class GameAds extends ChangeNotifier with WidgetsBindingObserver {
         // Keep the single initialization pending until UMP finishes it.
         await done.future;
         if (_disposed) return;
-        if (!await ConsentInformation.instance.canRequestAds()) {
+        final canRequest = await ConsentInformation.instance.canRequestAds();
+        if (AdDiagnostics.enabled) {
+          AdDiagnostics.ump =
+              'status=${await ConsentInformation.instance.getConsentStatus()} canRequestAds=$canRequest';
+          AdDiagnostics.att = await TrackingConsent.status();
+          AdDiagnostics.changed();
+        }
+        if (!canRequest) {
           log('UMP', 'canRequestAds=false; ad loading stopped');
           _scheduleInitializationRetry();
           return;
@@ -426,7 +441,32 @@ class GameAds extends ChangeNotifier with WidgetsBindingObserver {
                 .getPrivacyOptionsRequirementStatus() ==
             PrivacyOptionsRequirementStatus.required;
       }
-      await MobileAds.instance.initialize();
+      // UMP can request ATT via its IDFA message. Native fallback requests
+      // only notDetermined, after UMP completes and while the app is active.
+      if (!testMode || AdDiagnostics.enabled) {
+        final att = await TrackingConsent.requestAfterUmp();
+        if (AdDiagnostics.enabled) {
+          AdDiagnostics.att = att;
+          AdDiagnostics.changed();
+        }
+      }
+      if (_disposed) return;
+      if (AdDiagnostics.enabled && AdDiagnostics.deviceId.isNotEmpty) {
+        await MobileAds.instance.updateRequestConfiguration(
+          RequestConfiguration(testDeviceIds: [AdDiagnostics.deviceId]),
+        );
+        log('SDK', 'test_device_configured');
+      }
+      final initialization = await MobileAds.instance.initialize();
+      if (AdDiagnostics.enabled) {
+        AdDiagnostics.adapters = initialization.adapterStatuses.entries
+            .map(
+              (e) =>
+                  '${e.key}: ${e.value.state} latency=${e.value.latency}ms ${e.value.description}',
+            )
+            .join('\n');
+        AdDiagnostics.changed();
+      }
       if (_disposed) return;
       ready = true;
       log('SDK', 'initialized once');
@@ -494,6 +534,7 @@ class GameAds extends ChangeNotifier with WidgetsBindingObserver {
             _interstitialLoadedAt = DateTime.now();
             _interstitial = ad;
             log('Interstitial', 'load_success');
+            AdDiagnostics.response('Interstitial', ad.responseInfo);
           },
           onAdFailedToLoad: (error) {
             _loading = false;
@@ -593,6 +634,30 @@ class GameAds extends ChangeNotifier with WidgetsBindingObserver {
       : showing
       ? 'ad_already_showing'
       : null;
+
+  /// Diagnostic-only unit transition after successful Inspector verification.
+  /// Discard demo/stale cache and rebuild the visible banner before new requests.
+  Future<void> refreshDiagnosticUnits() async {
+    if (!AdDiagnostics.enabled || _disposed || showing || !ready) return;
+    ready = false;
+    _consentGeneration++;
+    _retry?.cancel();
+    _rewardRetry?.cancel();
+    _interstitial?.dispose();
+    _interstitial = null;
+    _rewarded?.dispose();
+    _rewarded = null;
+    interstitialState.reset();
+    _nextInterstitialLoad = null;
+    _nextRewardLoad = null;
+    notifyListeners();
+    await WidgetsBinding.instance.endOfFrame;
+    if (_disposed) return;
+    ready = true;
+    notifyListeners();
+    unawaited(preload());
+    unawaited(preloadRewarded());
+  }
 
   Future<void> privacyOptions() async {
     if (!privacyRequired || showing || _privacyUpdating || _disposed) return;

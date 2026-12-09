@@ -24,6 +24,8 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSUserTrackingUsageDescription</key>
+	<string>İzninizle reklam kimliğiniz, diğer şirketlerin uygulama ve sitelerindeki verilerle birlikte size uygun reklamlar göstermek ve reklam performansını ölçmek için kullanılır.</string>
 	<key>GADApplicationIdentifier</key>
 	<string>ca-app-pub-4879558726064660~4522234287</string>
 	<key>LSRequiresIPhoneOS</key>

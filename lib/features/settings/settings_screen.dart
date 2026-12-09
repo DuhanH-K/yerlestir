@@ -6,6 +6,8 @@ import '../../core/services/ad_service.dart';
 import '../../core/services/feedback_service.dart';
 import '../progress/progress.dart';
 import 'parental_gate.dart';
+import '../../core/services/ad_diagnostics.dart';
+import 'ad_diagnostics_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -34,6 +36,17 @@ class SettingsScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         children: [
           GameTitle(tr(ref, 'Ayarlar', 'Settings'), size: 28),
+          if (AdDiagnostics.enabled)
+            ListTile(
+              leading: const Icon(Icons.science_outlined),
+              title: const Text('Reklam tanılama • TEST'),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      AdDiagnosticsScreen(ads: ref.read(adProvider)),
+                ),
+              ),
+            ),
           const SizedBox(height: 16),
           CreamPanel(
             padding: EdgeInsets.zero,

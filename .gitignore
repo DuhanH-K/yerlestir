@@ -65,3 +65,6 @@ android/*.keystore
 *.ipa
 *.aab
 /android/.kotlin/
+
+# Transient Codemagic diagnostic device configuration
+.codemagic-ad-diagnostics/

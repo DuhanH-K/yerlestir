@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import '../services/ad_service.dart';
+import '../services/ad_diagnostics.dart';
 
 class GameBanner extends ConsumerWidget {
   const GameBanner({super.key});
@@ -68,11 +69,14 @@ class _NativeBannerState extends State<_NativeBanner> {
           await AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(
             _width,
           );
-      if (!mounted ||
-          generation != _generation ||
-          size == null ||
-          GameAds.bannerId.isEmpty) {
+      if (!mounted || generation != _generation || GameAds.bannerId.isEmpty) {
         if (generation == _generation) _loading = false;
+        return;
+      }
+      if (size == null) {
+        _loading = false;
+        GameAds.log('Banner', 'load_fail reason=adaptive_size_null');
+        _scheduleRetry(generation);
         return;
       }
       GameAds.log('Banner', 'load_start width=$_width');
@@ -91,6 +95,7 @@ class _NativeBannerState extends State<_NativeBanner> {
             _failures = 0;
             setState(() => loaded = true);
             GameAds.log('Banner', 'load_success');
+            AdDiagnostics.response('Banner', ad.responseInfo);
           },
           onAdImpression: (_) => GameAds.log('Banner', 'impression'),
           onAdFailedToLoad: (ad, error) {

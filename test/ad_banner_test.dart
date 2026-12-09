@@ -13,6 +13,47 @@ import 'package:yerlestir/core/widgets/ad_banner.dart';
 
 void main() {
   for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+    testWidgets('$platform null adaptive size retries with bounded backoff', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = platform;
+      final calls = <MethodCall>[];
+      var attempts = 0;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(instanceManager.channel, (call) async {
+        calls.add(call);
+        if (call.method == 'AdSize#getAnchoredAdaptiveBannerAdSize') {
+          attempts++;
+          return attempts == 1 ? null : 50;
+        }
+        return null;
+      });
+      final ads = GameAds(enabled: false)..ready = true;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [adProvider.overrideWithValue(ads)],
+          child: const MaterialApp(
+            home: Scaffold(bottomNavigationBar: GameBanner()),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(attempts, 1);
+      expect(calls.where((c) => c.method == 'loadBannerAd'), isEmpty);
+      await tester.pump(const Duration(seconds: 29));
+      expect(attempts, 1);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(attempts, 2);
+      expect(calls.where((c) => c.method == 'loadBannerAd'), hasLength(1));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      ads.dispose();
+      debugDefaultTargetPlatformOverride = null;
+      messenger.setMockMethodCallHandler(instanceManager.channel, null);
+    });
+
     testWidgets(
       '$platform banner rebuild and stale size completion keep one current load',
       (tester) async {

@@ -10,6 +10,7 @@ import 'package:google_mobile_ads/src/ad_instance_manager.dart';
 // ignore: implementation_imports
 import 'package:google_mobile_ads/src/ump/user_messaging_codec.dart';
 import 'package:yerlestir/core/services/ad_service.dart';
+import 'package:yerlestir/core/services/tracking_consent.dart';
 
 void main() {
   final ump = MethodChannel(
@@ -49,6 +50,12 @@ void main() {
           }
           return null;
         });
+        messenger.setMockMethodCallHandler(TrackingConsent.channel, (
+          call,
+        ) async {
+          calls.add(call);
+          return 'denied';
+        });
         final ads = GameAds(enabled: true);
         final first = ads.initialize();
         await tester.pump();
@@ -66,6 +73,19 @@ void main() {
         await tester.pump();
         await Future.wait([first, second]);
         expect(ads.ready, isTrue);
+        if (platform == TargetPlatform.iOS) {
+          final formIndex = calls.indexWhere(
+            (c) => c.method.endsWith('loadAndShowConsentFormIfRequired'),
+          );
+          final attIndex = calls.indexWhere((c) => c.method == 'request');
+          final sdkIndex = calls.indexWhere(
+            (c) => c.method == 'MobileAds#initialize',
+          );
+          expect(attIndex, greaterThan(formIndex));
+          expect(sdkIndex, greaterThan(attIndex));
+        } else {
+          expect(calls.where((c) => c.method == 'request'), isEmpty);
+        }
         expect(
           calls.where((c) => c.method == 'MobileAds#initialize'),
           hasLength(1),
@@ -77,6 +97,7 @@ void main() {
         expect(calls.where((c) => c.method == 'loadRewardedAd'), hasLength(1));
         ads.dispose();
         debugDefaultTargetPlatformOverride = null;
+        messenger.setMockMethodCallHandler(TrackingConsent.channel, null);
         messenger.setMockMethodCallHandler(ump, null);
         messenger.setMockMethodCallHandler(instanceManager.channel, null);
       },
