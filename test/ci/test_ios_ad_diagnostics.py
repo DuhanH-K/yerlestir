@@ -55,7 +55,7 @@ class DiagnosticPreparationTests(unittest.TestCase):
             env = {"AD_RELEASE_CHANNEL": "diagnostic", "CM_BUILD_DIR": str(root),
                    "CM_ENV": str(root / "cm.env"), "APP_APPLE_ID": "123456789",
                    "DIAGNOSTIC_VERSION": "1.0.6", "XCODE_PROJECT_CUSTOM_EXPORT_OPTIONS":
-                   '{"testFlightInternalTestingOnly":true}'}
+                   '{"testFlightInternalTestingOnly":false}'}
             previous = Path.cwd()
             try:
                 os.chdir(root)
@@ -64,20 +64,37 @@ class DiagnosticPreparationTests(unittest.TestCase):
                 ) as api, contextlib.redirect_stdout(io.StringIO()):
                     prepare.main()
                 self.assertIn("--all-versions", api.call_args.args[0])
+                # Distribution mistakes are rejected before another Apple API call.
+                with patch.dict(os.environ, {**env, "DIAGNOSTIC_SUBMIT_TO_APP_STORE": "true"}, clear=True):
+                    with self.assertRaises(SystemExit):
+                        prepare.main()
+                with patch.dict(os.environ, {**env, "XCODE_PROJECT_CUSTOM_EXPORT_OPTIONS": '{"testFlightInternalTestingOnly":true}'}, clear=True):
+                    with self.assertRaises(SystemExit):
+                        prepare.main()
                 state = json.loads((root / ".codemagic-ad-diagnostics/expected.json").read_text())
                 self.assertEqual(state["build"], "18")
-                self.assertTrue(state["internal_only"])
+                self.assertFalse(state["internal_only"])
+                self.assertFalse(state["app_store_submit"])
                 self.assertIn("YERLESTIR_DIAGNOSTIC_BUILD_NUMBER=18", (root / "cm.env").read_text())
             finally:
                 os.chdir(previous)
             self.assertEqual((ROOT / "ios/Runner.xcodeproj/project.pbxproj").read_text(), source)
+
+    def test_external_export_accepts_omitted_or_false_flag_only(self):
+        prepare.validate_export_options({})
+        prepare.validate_export_options({"testFlightInternalTestingOnly": False})
+        for value in (True, "false", None, 0):
+            with self.assertRaises(SystemExit):
+                prepare.validate_export_options({"testFlightInternalTestingOnly": value})
+        with self.assertRaises(SystemExit):
+            prepare.validate_export_options([])
 
     def test_script_refuses_non_codemagic_execution(self):
         with patch.dict(os.environ, {}, clear=True):
             with self.assertRaises(SystemExit):
                 prepare.main()
 
-    def test_archive_guard_rejects_wrong_build_and_non_internal_export(self):
+    def test_archive_guard_rejects_wrong_build_and_internal_only_export(self):
         spec = importlib.util.spec_from_file_location("verify", ROOT / "ci/verify-ios-ad-diagnostics.py")
         verify = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(verify)
@@ -85,7 +102,7 @@ class DiagnosticPreparationTests(unittest.TestCase):
             root = Path(folder)
             state = root / ".codemagic-ad-diagnostics"
             state.mkdir()
-            expected = {"bundle_id": "com.yerlestir.game.yerlestir", "version": "1.0.6", "build": "18"}
+            expected = {"bundle_id": "com.yerlestir.game.yerlestir", "version": "1.0.6", "build": "18", "internal_only": False, "app_store_submit": False}
             (state / "expected.json").write_text(json.dumps(expected))
             plist = root / "build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app/Info.plist"
             plist.parent.mkdir(parents=True)
@@ -93,18 +110,23 @@ class DiagnosticPreparationTests(unittest.TestCase):
                     "CFBundleVersion": "18", "GADApplicationIdentifier": "ca-app-pub-4879558726064660~4522234287"}
             plist.write_bytes(plistlib.dumps(info))
             export = root / "export.plist"
-            export.write_bytes(plistlib.dumps({"testFlightInternalTestingOnly": True}))
+            export.write_bytes(plistlib.dumps({"testFlightInternalTestingOnly": False}))
             env = {"AD_RELEASE_CHANNEL": "diagnostic", "CM_BUILD_DIR": str(root),
                    "DIAGNOSTIC_EXPORT_OPTIONS_PATH": str(export)}
             with patch.dict(os.environ, env, clear=True), contextlib.redirect_stdout(io.StringIO()):
                 verify.main()
+                export.write_bytes(plistlib.dumps({}))
+                verify.main()
+                with patch.dict(os.environ, {**env, "DIAGNOSTIC_SUBMIT_TO_APP_STORE": "true"}, clear=True):
+                    with self.assertRaises(SystemExit):
+                        verify.main()
                 info["CFBundleVersion"] = "11"
                 plist.write_bytes(plistlib.dumps(info))
                 with self.assertRaises(SystemExit):
                     verify.main()
                 info["CFBundleVersion"] = "18"
                 plist.write_bytes(plistlib.dumps(info))
-                export.write_bytes(plistlib.dumps({"testFlightInternalTestingOnly": False}))
+                export.write_bytes(plistlib.dumps({"testFlightInternalTestingOnly": True}))
                 with self.assertRaises(SystemExit):
                     verify.main()
 

@@ -24,9 +24,15 @@ def main():
     export_path = Path(os.environ["DIAGNOSTIC_EXPORT_OPTIONS_PATH"]) if os.environ.get("DIAGNOSTIC_EXPORT_OPTIONS_PATH") else Path.home() / "export_options.plist"
     with export_path.open("rb") as f:
         export = plistlib.load(f)
-    if export.get("testFlightInternalTestingOnly") is not True:
-        raise SystemExit("Export options must enforce internal TestFlight only")
-    print("Archive version/bundle/AdMob and internal-only export options verified. No upload performed.")
+    if not isinstance(export, dict):
+        raise SystemExit("Export options must be a plist dictionary")
+    if "testFlightInternalTestingOnly" in export and export["testFlightInternalTestingOnly"] is not False:
+        raise SystemExit("Internal-only archive export cannot be distributed to external testers")
+    if expected.get("internal_only") is not False or expected.get("app_store_submit") is not False:
+        raise SystemExit("Expected an external-TestFlight diagnostic preparation with App Store submission disabled")
+    if os.environ.get("DIAGNOSTIC_SUBMIT_TO_APP_STORE", "false") != "false":
+        raise SystemExit("App Store submission is forbidden in the diagnostic workflow")
+    print("Archive version/bundle/AdMob and external-TestFlight export verified. App Store auto-submit forbidden. No upload performed.")
 
 
 if __name__ == "__main__":

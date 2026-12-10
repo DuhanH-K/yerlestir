@@ -71,9 +71,13 @@ Production workflow: hedef `lib/main.dart`, diagnostic define/hash/config yok.
 İsteğe bağlı aynı preflight'i production ortamında çalıştırın. Script yalnız kendi
 AD_FLUTTER_TARGET/AD_EXTRA_ARGS değerlerini doğrular; Codemagic build alanlarının bunlarla
 aynı olması gerekir. Gerçek IPA/komut satırını build sonrasında ayrıca kontrol edin.
-Tanılama workflow'unda XCODE_PROJECT_CUSTOM_EXPORT_OPTIONS ile
-{"testFlightInternalTestingOnly": true} zorunlu tutulur. Bu export App Store dağıtımını
-engeller; runtime kodu tek başına yeterli değildir. Ayrıntılı kurulum:
+Tanılama workflow'u artık harici TestFlight grubunu destekler. Export ayarında
+`testFlightInternalTestingOnly` kaldırılmalı veya boolean false olmalı; true reddedilir.
+Submit to TestFlight beta review açık olabilir; Submit to App Store review ve tüm
+production otomatik gönderim scriptleri kapalı kalmalı. Harici teste uygun binary,
+internal-only teknik kısıtlamasını taşımaz; App Store gönderimini kapalı tutmak
+Codemagic publishing ayarının sorumluluğudur. `DIAGNOSTIC_SUBMIT_TO_APP_STORE=false`
+CI niyet kontrolüdür; panel checkbox'ını API ile okumaz. Ayrıntı:
 codemagic-ios-ad-diagnostics.md. Normal production girişinde panel kapalıdır.
 
 ## Telefonda test

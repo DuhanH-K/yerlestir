@@ -47,6 +47,13 @@ def diagnostic_defines(base: dict, device_hash: str, real_units: bool) -> dict:
             "ADS_DIAGNOSTIC_PRODUCTION_UNITS": str(real_units).lower()}
 
 
+def validate_export_options(export):
+    if not isinstance(export, dict):
+        raise SystemExit("Export options must be a JSON object")
+    if "testFlightInternalTestingOnly" in export and export["testFlightInternalTestingOnly"] is not False:
+        raise SystemExit("External TestFlight requires internal-only export disabled or omitted")
+
+
 def main():
     if os.environ.get("AD_RELEASE_CHANNEL") != "diagnostic" or not os.environ.get("CM_BUILD_DIR"):
         raise SystemExit("Run only in the separate Codemagic diagnostic workflow")
@@ -60,8 +67,9 @@ def main():
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
         raise SystemExit("Set DIAGNOSTIC_VERSION after checking ASC; no guessed marketing version")
     export = json.loads(os.environ.get("XCODE_PROJECT_CUSTOM_EXPORT_OPTIONS", "{}"))
-    if export.get("testFlightInternalTestingOnly") is not True:
-        raise SystemExit("Internal-TestFlight-only export is mandatory")
+    validate_export_options(export)
+    if os.environ.get("DIAGNOSTIC_SUBMIT_TO_APP_STORE", "false") != "false":
+        raise SystemExit("App Store submission is forbidden in the diagnostic workflow")
     base = json.loads((root / "config/ad-diagnostics.json").read_text())
     flag = os.environ.get("ADS_DIAGNOSTIC_PRODUCTION_UNITS", "false")
     if flag != "false":
@@ -86,13 +94,13 @@ def main():
     (state / "defines.json").write_text(json.dumps(defines, indent=2) + "\n")
     (state / "expected.json").write_text(json.dumps({
         "version": version, "build": str(number), "remote_build": remote.strip(),
-        "bundle_id": "com.yerlestir.game.yerlestir", "internal_only": True,
+        "bundle_id": "com.yerlestir.game.yerlestir", "internal_only": False, "app_store_submit": False,
     }, indent=2) + "\n")
     # Only the transient CI checkout changes; Android/pubspec/signing untouched.
     project.write_text(updated)
     with open(os.environ["CM_ENV"], "a") as env:
         env.write(f"\nYERLESTIR_DIAGNOSTIC_BUILD_NUMBER={number}\nYERLESTIR_DIAGNOSTIC_VERSION={version}\n")
-    print(f"ASC latest build={remote.strip()}; diagnostic={version} ({number}); internal TestFlight only")
+    print(f"ASC latest build={remote.strip()}; diagnostic={version} ({number}); external TestFlight eligible; App Store auto-submit forbidden")
     print("No build or upload was performed by this preparation script.")
 
 

@@ -23,7 +23,10 @@ case "$mode" in
     if [ "${ADS_DIAGNOSTIC_PRODUCTION_UNITS:-false}" != 'false' ]; then
       echo 'First diagnostic workflow is demo-only; production units disabled'; exit 1
     fi
-    echo 'Diagnostic artifact: TestFlight only; never select for App Store release.'
+    if [ "${DIAGNOSTIC_SUBMIT_TO_APP_STORE:-false}" != 'false' ]; then
+      echo 'App Store submission forbidden in diagnostic workflow'; exit 1
+    fi
+    echo 'Diagnostic artifact: external TestFlight; App Store submission must remain disabled.'
     ;;
   *) echo 'Unknown AD_RELEASE_CHANNEL'; exit 1 ;;
 esac
